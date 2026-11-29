@@ -15,6 +15,10 @@ import java.util.logging.Logger
  *   - Force Extract Native Libs          -> extractNativeLibs
  *   - Disable Heap Pointer Tagging       -> disableHeapPointerTagging
  *   - VM Safe Mode                       -> vmSafeMode
+ *   - Relax Hardware Features            -> relaxHardwareFeatures
+ *   - Relax Shared Libraries             -> relaxRequiredLibraries (also covers <uses-native-library>)
+ *   - Remove Ad Services Entries         -> removeAdServicesEntries
+ *   - Allow Clearing App Data            -> allowClearUserData
  *
  * It is NOT a patch of its own: it runs inside "Settings for YouTube (A6)", which almost every A6 patch depends on,
  * and every item can be switched on/off with an option of that patch (handy to find out which one fixes a crash).
@@ -49,6 +53,14 @@ private val SPLIT_METADATA_NAMES = setOf(
 
 private val EXPORT_COMPONENT_TAGS = listOf("activity", "activity-alias", "service", "receiver")
 
+private val AD_SERVICES_PERMISSIONS = setOf(
+    "android.permission.ACCESS_ADSERVICES_AD_ID",
+    "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+    "android.permission.ACCESS_ADSERVICES_TOPICS",
+    "android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE",
+    "com.google.android.gms.permission.AD_ID",
+)
+
 internal class LaunchGuardConfig(
     val clearSplitMetadata: Boolean,
     val repairExportFlags: Boolean,
@@ -57,10 +69,14 @@ internal class LaunchGuardConfig(
     val extractNativeLibs: Boolean,
     val disableHeapPointerTagging: Boolean,
     val vmSafeMode: Boolean,
+    val relaxHardwareFeatures: Boolean,
+    val removeAdServicesEntries: Boolean,
+    val allowClearUserData: Boolean,
 ) {
     val anyEnabled
         get() = clearSplitMetadata || repairExportFlags || relaxRequiredLibraries || unmarkTestOnly ||
-                extractNativeLibs || disableHeapPointerTagging || vmSafeMode
+                extractNativeLibs || disableHeapPointerTagging || vmSafeMode || relaxHardwareFeatures ||
+                removeAdServicesEntries || allowClearUserData
 }
 
 private fun Element.removeAndroidAttribute(name: String): Boolean {
@@ -133,11 +149,50 @@ internal fun ResourcePatchContext.applyLaunchGuard(config: LaunchGuardConfig) {
         }
 
         if (config.relaxRequiredLibraries) {
-            val libraries = manifest.getElementsByTagName("uses-library")
-            for (i in 0 until libraries.length) {
-                (libraries.item(i) as? Element)?.setAttribute("android:required", "false")
+            var relaxed = 0
+            for (tag in listOf("uses-library", "uses-native-library")) {
+                val libraries = manifest.getElementsByTagName(tag)
+                for (i in 0 until libraries.length) {
+                    (libraries.item(i) as? Element)?.setAttribute("android:required", "false")
+                    relaxed++
+                }
             }
-            logger.info("Launch guard: relaxed ${libraries.length} <uses-library> entries")
+            logger.info("Launch guard: relaxed $relaxed <uses-library>/<uses-native-library> entries")
+        }
+
+        if (config.relaxHardwareFeatures) {
+            val features = manifest.getElementsByTagName("uses-feature")
+            for (i in 0 until features.length) {
+                (features.item(i) as? Element)?.setAttribute("android:required", "false")
+            }
+            logger.info("Launch guard: relaxed ${features.length} <uses-feature> entries")
+        }
+
+        if (config.removeAdServicesEntries) {
+            var removed = 0
+
+            val permissions = manifest.getElementsByTagName("uses-permission")
+            for (i in permissions.length - 1 downTo 0) {
+                val element = permissions.item(i) as? Element ?: continue
+                val name = element.getAttributeNS(NS_ANDROID, "name").ifEmpty { element.getAttribute("android:name") }
+                if (name in AD_SERVICES_PERMISSIONS) {
+                    element.parentNode?.removeChild(element)
+                    removed++
+                }
+            }
+
+            for (tag in listOf("property", "meta-data")) {
+                val nodes = manifest.getElementsByTagName(tag)
+                for (i in nodes.length - 1 downTo 0) {
+                    val element = nodes.item(i) as? Element ?: continue
+                    val name = element.getAttributeNS(NS_ANDROID, "name").ifEmpty { element.getAttribute("android:name") }
+                    if (name.startsWith("android.adservices.")) {
+                        element.parentNode?.removeChild(element)
+                        removed++
+                    }
+                }
+            }
+            logger.info("Launch guard: removed $removed AdServices/ad-id manifest entries")
         }
 
         if (application == null) {
@@ -157,6 +212,11 @@ internal fun ResourcePatchContext.applyLaunchGuard(config: LaunchGuardConfig) {
         if (config.disableHeapPointerTagging) {
             application.setAttribute("android:allowNativeHeapPointerTagging", "false")
             logger.info("Launch guard: android:allowNativeHeapPointerTagging=false")
+        }
+
+        if (config.allowClearUserData) {
+            application.setAttribute("android:allowClearUserData", "true")
+            logger.info("Launch guard: android:allowClearUserData=true")
         }
 
         if (config.vmSafeMode) {

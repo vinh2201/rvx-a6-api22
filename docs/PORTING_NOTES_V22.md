@@ -96,3 +96,18 @@ Nhóm patch chống crash lúc khởi động lấy từ Nai64Patches (Morphe), 
 
 Mặc định tất cả bật để thử nghiệm. Chưa chép các patch bytecode của Nai64 (Disable StrictMode, v.v.) vì chúng không liên quan
 tới lỗi nạp lớp lúc khởi động.
+
+## Launch guard mở rộng (fix5)
+Thêm 3 option (vẫn nằm trong `Settings for YouTube (A6)`, không có patch mới) và mở rộng một option:
+`Guard: relax hardware features` (`<uses-feature required=false>`), `Guard: remove ad services entries`
+(quyền AdServices/AD_ID + metadata `android.adservices.*`), `Guard: allow clearing app data` (`allowClearUserData`),
+và `Guard: relax required libraries` giờ bao cả `<uses-native-library>` (gộp luôn "Relax Shared Libraries" của Nai64,
+vốn trùng chức năng với "Relax Required Libraries").
+Không chép: 32 patch bytecode của Nai64 (hook kết quả của API hệ thống như isInstantApp/isPackageSuspended...),
+Trust User CAs, Disable Battery Optimization Prompt, Disable Facebook SDK Auto-Init (không liên quan lỗi nạp lớp).
+
+### Kiểm chứng trên APK đã vá (youtube-17.34.36-appliedPatches)
+- `rf.iueuq...bwnxtpvhjwsnbpucpz` và `YouTubeTikTokRoot_Application` đều có trong dex và GIỐNG HỆT bản gốc.
+- Manifest đã sạch: không còn split metadata, mọi `<uses-library>` là `required=false`, 0/15 thành phần thiếu `android:exported`.
+- Tổng class = gốc + 2.478 class extension; không class nào của app bị mất.
+=> Lỗi nạp lớp không xuất phát từ manifest hay từ logic patch; cần log ART để biết dex nào bị từ chối.

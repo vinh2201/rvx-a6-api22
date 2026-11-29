@@ -224,7 +224,7 @@ val settingsPatch = resourcePatch(
     val guardRelaxRequiredLibraries by booleanOption(
         default = true,
         name = "Guard: relax required libraries",
-        description = "Sets android:required=false on every <uses-library>.",
+        description = "Sets android:required=false on every <uses-library> and <uses-native-library>.",
     )
 
     val guardUnmarkTestOnly by booleanOption(
@@ -252,6 +252,24 @@ val settingsPatch = resourcePatch(
                 "Stabilizes apps that crash because of the compiler, but is slower. Turn it off once the app is stable.",
     )
 
+    val guardRelaxHardwareFeatures by booleanOption(
+        default = true,
+        name = "Guard: relax hardware features",
+        description = "Sets android:required=false on every <uses-feature>.",
+    )
+
+    val guardRemoveAdServicesEntries by booleanOption(
+        default = true,
+        name = "Guard: remove ad services entries",
+        description = "Removes AdServices / ad-id permissions and their config metadata from the manifest.",
+    )
+
+    val guardAllowClearUserData by booleanOption(
+        default = true,
+        name = "Guard: allow clearing app data",
+        description = "Sets android:allowClearUserData=true.",
+    )
+
     apply {
         /**
          * check patch options
@@ -276,6 +294,9 @@ val settingsPatch = resourcePatch(
                 extractNativeLibs = guardExtractNativeLibs == true,
                 disableHeapPointerTagging = guardDisableHeapPointerTagging == true,
                 vmSafeMode = guardVmSafeMode == true,
+                relaxHardwareFeatures = guardRelaxHardwareFeatures == true,
+                removeAdServicesEntries = guardRemoveAdServicesEntries == true,
+                allowClearUserData = guardAllowClearUserData == true,
             )
         )
 
