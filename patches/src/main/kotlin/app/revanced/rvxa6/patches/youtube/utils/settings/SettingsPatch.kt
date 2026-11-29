@@ -142,6 +142,14 @@ private val settingsBytecodePatch = bytecodePatch(
             EXTENSION_UTILS_CLASS_DESCRIPTOR,
             "setActivity"
         )
+
+        // launch guard (bytecode half, see LaunchGuardBytecode.kt)
+        applyBytecodeLaunchGuard(
+            bypassInstantApp = GuardBypassSettings.instantApp() == true,
+            bypassKeyguardSecure = GuardBypassSettings.keyguardSecure() == true,
+            bypassOverlayDetection = GuardBypassSettings.overlayDetection() == true,
+            bypassPackageSuspended = GuardBypassSettings.packageSuspended() == true,
+        )
     }
 }
 
@@ -263,6 +271,17 @@ val settingsPatch = resourcePatch(
         name = "Guard: remove ad services entries",
         description = "Removes AdServices / ad-id permissions and their config metadata from the manifest.",
     )
+
+    // Options of the bytecode half of the launch guard: declared in LaunchGuardBytecode.kt, registered here so they are
+    // visible on this named patch.
+    val guardBypassInstantApp by guardBypassInstantAppOption()
+    val guardBypassKeyguardSecure by guardBypassKeyguardSecureOption()
+    val guardBypassOverlayDetection by guardBypassOverlayDetectionOption()
+    val guardBypassPackageSuspended by guardBypassPackageSuspendedOption()
+    GuardBypassSettings.instantApp = { guardBypassInstantApp }
+    GuardBypassSettings.keyguardSecure = { guardBypassKeyguardSecure }
+    GuardBypassSettings.overlayDetection = { guardBypassOverlayDetection }
+    GuardBypassSettings.packageSuspended = { guardBypassPackageSuspended }
 
     val guardAllowClearUserData by booleanOption(
         default = true,

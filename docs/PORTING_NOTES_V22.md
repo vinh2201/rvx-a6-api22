@@ -111,3 +111,13 @@ Trust User CAs, Disable Battery Optimization Prompt, Disable Facebook SDK Auto-I
 - Manifest đã sạch: không còn split metadata, mọi `<uses-library>` là `required=false`, 0/15 thành phần thiếu `android:exported`.
 - Tổng class = gốc + 2.478 class extension; không class nào của app bị mất.
 => Lỗi nạp lớp không xuất phát từ manifest hay từ logic patch; cần log ART để biết dex nào bị từ chối.
+
+## Launch guard – nửa bytecode (fix6)
+Các patch `Bypass ...` của Nai64 từng khớp thật trên YouTube (log Morphe: 4 / 1 / 1 / 1 vị trí) được gộp vào phần bytecode của
+`Settings for YouTube (A6)` (`LaunchGuardBytecode.kt`), mỗi cái là một option:
+`Guard: bypass instant app` (`PackageManager.isInstantApp` → false), `Guard: bypass keyguard secure`
+(`KeyguardManager.isKeyguardSecure` → false), `Guard: bypass overlay detection` (`Settings.canDrawOverlays` → true),
+`Guard: bypass package suspended` (`PackageManager.isPackageSuspended` → false).
+Cách làm: `invoke-* ...()Z` + `move-result vX` → `const/16 vX, 0|1` + `nop` (dùng `const/16` thay `const/4` của Nai64
+để thanh ghi > v15 không làm hỏng smali). Đã đối chiếu trên smali 17.34.36: đúng 4/1/1/1 điểm gọi, đều có `move-result`.
+Lưu ý: bật `overlay detection` có thể làm YouTube thử mở cửa sổ nổi khi chưa có quyền; nếu lỗi thì tắt mục đó trước.
